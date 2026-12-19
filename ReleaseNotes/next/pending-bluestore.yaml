@@ -1,0 +1,24 @@
+release-notes:
+  section:
+    bluestore:
+      notes:
+        - |
+          The data cache budget is now split among the cache shards by the
+          bytes each shard holds (new option `bluestore_cache_data_shard_weighted`,
+          default `true`). A placement group always uses the same shard, so the even
+          split left part of the budget unused on most OSDs. The bytes beyond an even
+          split are asked of the memory autotuner at the lowest priority, so the data
+          cache grows into unclaimed memory and never takes another cache's recent
+          content. Set the option to `false` for the even split.
+        - |
+          The experimental PMEM device backend has been removed, together
+          with the `pmem` value of the `bdev_type` option and the DML/DSA offload
+          path. The hardware it targeted, Intel Optane DC persistent memory, was
+          discontinued in 2022.
+
+          Existing OSDs backed by persistent memory in fsdax mode (a block device such
+          as `/dev/pmem0`) keep working on the default `aio` backend over the same
+          data. Remove any explicit `bdev_type = pmem` from their configuration. OSDs
+          on a devdax namespace (a character device such as `/dev/dax0.0`) will no
+          longer start, because no remaining backend can open one; reconfigure the
+          namespace to fsdax with `ndctl` or re-provision them before upgrading.

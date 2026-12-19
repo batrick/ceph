@@ -1,0 +1,71 @@
+release-notes:
+  section:
+    rgw:
+      notes:
+        - |
+          The "Bytes Sent" field is always set to "-" when bucket-logging is enabled
+          in Standard mode.
+        - |
+          Changing `rgw_dynamic_resharding` used to turn queuing buckets
+          for reshard on or off while not affecting resharding itself until the
+          next realm reload. Now changes to `rgw_dynamic_resharding` require a
+          restart. Running RGWs will ignore the change.
+        - |
+          The Elasticsearch sync module is deprecated in Vampire and will
+          be removed in the X release. People wanting to continue using
+          Elasticsearch can populate it with bucket notifications. The
+          upcoming S3 Inventory feature also covers some of the use case.
+        - |
+          The default value of `rgw_crypt_sse_algorithm` changed from
+          `aes-256-cbc` to `aes-256-gcm`, so newly written objects using
+          Server-Side Encryption are encrypted with AES-256-GCM. Existing objects are
+          unaffected and remain readable. Gateways older than Tentacle 20.2.5 cannot
+          decrypt AES-256-GCM objects. When upgrading from an older release, or when a
+          multisite configuration has zones running one, set
+          `rgw_crypt_sse_algorithm` to `aes-256-cbc` before the upgrade and remove
+          the setting once all gateways are upgraded.
+        - |
+          The default value of `rgw_rest_conn_connect_to_resolved_ips` changed
+          from `false` to `true`.
+        - |
+          The default value of `rgw_rest_conn_ip_fail_timeout_secs` changed
+          from `2` to `30` seconds.
+        - |
+          RGW can now return free TCMalloc memory to the OS periodically. It is
+          off by default. Set `rgw_heap_release_interval` to a number of seconds to
+          enable it. `rgw_heap_release_bytes` (64 MiB by default) sets how much it
+          tries to return each time; a pass is skipped while less than that is free.
+        - |
+          `radosgw-admin bilog trim` no longer accepts `--start-marker`, since
+          FIFO-backed bilogs can only be trimmed from the front.
+        - |
+          CopyObject now applies the destination bucket's default encryption
+          when the request carries no encryption headers. Like PutObject, it also
+          rejects SSE-C combined with SSE-KMS or SSE-S3 headers, and SSE-KMS
+          headers sent without `x-amz-server-side-encryption: aws:kms`.
+        - |
+          A CopyObject request whose source and destination are the same object
+          is now accepted when it changes the object's encryption type, key or
+          algorithm, so an existing object can be re-encrypted in place without
+          replacing its metadata. An object written with `aes-256-cbc` counts as
+          changed once `rgw_crypt_sse_algorithm` is `aes-256-gcm`, and the new
+          encryption can come from the bucket's default encryption.
+        - |
+          Fixed a bug in same-account evaluation of bucket policy statements that
+          allow the account principal. Users and roles in that account now require a
+          corresponding allow from identity policy to match AWS behavior. The evaluation
+          of bucket policy against user or role principals is unchanged and still does
+          not require identity policy.
+        - |
+          The STS `AssumeRole` and `AssumeRoleWithWebIdentity` actions now consult
+          identity policy according to the AWS same-account and cross-account policy
+          evaluation rules. They had previously only consulted the role's trust policy.
+          This means that account users will now require an Allow from identity policy
+          to assume roles in other accounts.
+        - |
+          Lifecycle transition to a cloud-s3 storage class now skips current
+          object versions that have an unexpired object lock retention period or a
+          legal hold, as it already did for non-current versions. Previously such a
+          version could be replaced by a delete marker or, with `retain_head_object`
+          and `retain_current_version` enabled, by a cloud-tiered stub, leaving its
+          data only on the cloud endpoint.
