@@ -1,0 +1,65 @@
+---
+name: "Check release notes"
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - 'ReleaseNotes/**'
+      - 'PendingReleaseNotes'
+      - 'doc/_ext/ceph_release_notes.py'
+      - '.github/workflows/release-notes-compiler.yml'
+permissions:
+  contents: read
+jobs:
+  check-release-notes:
+    name: "Check release notes"
+    runs-on: ubuntu-latest
+    if: github.repository == 'ceph/ceph'
+    steps:
+      # The default ref is the merge of the pull request into its base
+      # branch. The check thus validates the new note files together with
+      # the note files that the base branch already has.
+      - name: Checkout the merge of the pull request
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          sparse-checkout: |
+            /ReleaseNotes/
+            /PendingReleaseNotes
+            /doc/_ext/ceph_release_notes.py
+          sparse-checkout-cone-mode: false
+
+      - name: Refuse the old PendingReleaseNotes file
+        run: |
+          if [ -e PendingReleaseNotes ]; then
+            echo "::error file=PendingReleaseNotes::Do not add PendingReleaseNotes." \
+                 "Add a note file to ReleaseNotes/next/. See doc/dev/release-notes.rst."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      # The file pins each version. The pins need Python 3.10 or later.
+      - name: Install dependencies
+        run: python -m pip install -r ReleaseNotes/requirements.txt
+
+      - name: Check the note files in ReleaseNotes/next
+        run: python ReleaseNotes/generate-release-doc.py check
+
+      # Each merged note file is one release. "check" refuses a merged
+      # note file in a directory, so check each file alone.
+      - name: Check the merged note files in ReleaseNotes/release
+        run: |
+          for file in ReleaseNotes/release/*.yaml; do
+            [ -e "$file" ] || continue
+            python ReleaseNotes/generate-release-doc.py check "$file"
+          done
+
+      # The tests of the Sphinx extension load doc/_ext/ceph_release_notes.py.
+      - name: Run the unit tests of the script and of the Sphinx extension
+        run: python -m pytest -v ReleaseNotes/
